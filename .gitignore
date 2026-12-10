@@ -1,0 +1,6 @@
+/target
+.tools/
+
+# Harness spill files and local run artifacts
+.peng/
+*.log
