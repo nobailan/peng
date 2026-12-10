@@ -122,7 +122,24 @@ fn edit(args: &Value, workspace: &Path) -> Outcome {
         Err(e) => return Outcome::err(format!("cannot read {}: {e}", path.display())),
     };
 
-    let count = text.matches(old).count();
+    // The read tool hands the model LF-only text (str::lines drops the CR), so
+    // any multi-line edit comes back LF-only. Matching that against a CRLF file
+    // byte-for-byte always fails, so normalise both sides for matching and then
+    // restore the file's own convention on write.
+    let uses_crlf = text.contains("\r\n");
+    let haystack = if uses_crlf {
+        text.replace("\r\n", "\n")
+    } else {
+        text
+    };
+    let needle = old.replace("\r\n", "\n");
+    let replacement = new.replace("\r\n", "\n");
+
+    if needle.is_empty() {
+        return Outcome::err("old_string must not be empty");
+    }
+
+    let count = haystack.matches(&needle).count();
     if count == 0 {
         return Outcome::err(format!(
             "old_string not found in {}; read the file and copy the text exactly",
@@ -136,10 +153,15 @@ fn edit(args: &Value, workspace: &Path) -> Outcome {
         ));
     }
 
-    let updated = if replace_all {
-        text.replace(old, new)
+    let updated_lf = if replace_all {
+        haystack.replace(&needle, &replacement)
     } else {
-        text.replacen(old, new, 1)
+        haystack.replacen(&needle, &replacement, 1)
+    };
+    let updated = if uses_crlf {
+        updated_lf.replace('\n', "\r\n")
+    } else {
+        updated_lf
     };
 
     if let Err(e) = std::fs::write(&path, &updated) {
@@ -418,6 +440,40 @@ mod tests {
         );
         assert!(gr.text.contains("b.py"));
         assert!(!gr.text.contains("a.rs"));
+    }
+
+    #[test]
+    fn edit_works_across_crlf_files() {
+        let ws = tmp("crlf");
+        let c = cfg();
+        // A file written with Windows line endings. `read` splits on \n and
+        // strips the \r, so whatever the model copies back is LF-only.
+        let w = run(
+            &c,
+            "write",
+            &json!({"path":"w.txt","content":"alpha\r\nbeta\r\ngamma\r\n"}),
+            &ws,
+            &ws,
+        );
+        assert!(!w.is_error, "{}", w.text);
+
+        let r = run(&c, "read", &json!({"path":"w.txt"}), &ws, &ws);
+        assert!(r.text.contains("alpha"));
+        assert!(!r.text.contains('\r'), "read output should not carry CR");
+
+        // The model edits using the text it just read, which is LF-only.
+        let e = run(
+            &c,
+            "edit",
+            &json!({"path":"w.txt","old_string":"alpha\nbeta","new_string":"ALPHA\nBETA"}),
+            &ws,
+            &ws,
+        );
+        assert!(!e.is_error, "edit failed on a CRLF file: {}", e.text);
+
+        let got = std::fs::read_to_string(ws.join("w.txt")).unwrap();
+        assert!(got.contains("ALPHA"), "content unchanged: {got:?}");
+        assert!(got.contains("BETA"), "content unchanged: {got:?}");
     }
 
     #[test]

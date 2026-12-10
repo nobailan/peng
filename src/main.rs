@@ -26,7 +26,7 @@ use std::time::Instant;
 
 use config::Config;
 use llm::LlmClient;
-use session::Message;
+use session::{Message, Role};
 use usage::Usage;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -302,13 +302,24 @@ fn run_agent(cfg: &Config, task: &str, workspace: &std::path::Path) -> Result<Re
 ///
 /// This costs a cache re-write from the cut point onward, so it is the last
 /// resort — truncation at the tool boundary is what keeps it rare.
+///
+/// The cut must land on an assistant turn. A turn can emit several tool calls,
+/// so message parity is not a reliable guide: cutting blindly can leave a
+/// `tool` message with no preceding `assistant` tool_call, which the API
+/// rejects outright.
 fn compact(msgs: &mut Vec<Message>) -> usize {
     const KEEP_RECENT: usize = 8;
     if msgs.len() <= 2 + KEEP_RECENT {
         return 0;
     }
-    let cut_end = msgs.len() - KEEP_RECENT;
+    let limit = msgs.len() - KEEP_RECENT;
+    let Some(cut_end) = (3..=limit).rev().find(|&i| msgs[i].role == Role::Assistant) else {
+        return 0;
+    };
     let dropped = cut_end - 2;
+    if dropped == 0 {
+        return 0;
+    }
     msgs.drain(2..cut_end);
     msgs.insert(
         2,
@@ -327,4 +338,55 @@ fn truncate_line(s: &str, max: usize) -> String {
     let mut out: String = s.chars().take(max).collect();
     out.push('…');
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use session::{Role, ToolCall};
+
+    fn call(id: &str) -> ToolCall {
+        ToolCall {
+            id: id.into(),
+            name: "bash".into(),
+            arguments: "{}".into(),
+        }
+    }
+
+    /// Compaction must never leave a tool message stranded behind the
+    /// placeholder: OpenAI-compatible APIs reject a `tool` role that is not
+    /// answering a preceding `assistant` tool_call.
+    #[test]
+    fn compact_never_orphans_a_tool_message() {
+        let mut msgs = vec![Message::system("s"), Message::user("t")];
+        // Five turns of two tool calls each: the assistant is not at a fixed
+        // parity, which is exactly the case that breaks a naive cut.
+        for t in 0..5 {
+            msgs.push(Message::assistant(
+                None,
+                vec![call(&format!("a{t}")), call(&format!("b{t}"))],
+            ));
+            msgs.push(Message::tool_result(format!("a{t}"), "out"));
+            msgs.push(Message::tool_result(format!("b{t}"), "out"));
+        }
+
+        let dropped = compact(&mut msgs);
+        assert!(dropped > 0, "test setup did not trigger compaction");
+        assert_eq!(msgs[3].role, Role::Assistant, "cut must land on a turn");
+    }
+
+    #[test]
+    fn compact_drops_the_oldest_exchanges() {
+        let mut msgs = vec![Message::system("s"), Message::user("t")];
+        for t in 0..8 {
+            msgs.push(Message::assistant(None, vec![call(&format!("c{t}"))]));
+            msgs.push(Message::tool_result(format!("c{t}"), "out"));
+        }
+        let before = msgs.len();
+        let dropped = compact(&mut msgs);
+        assert!(dropped > 0);
+        assert!(msgs.len() < before);
+        assert_eq!(msgs[0].role, Role::System);
+        assert_eq!(msgs[1].role, Role::User);
+    }
 }
