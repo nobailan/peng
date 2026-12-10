@@ -41,7 +41,7 @@ impl Config {
                 .trim_end_matches('/')
                 .to_string(),
             api_key,
-            model: first(&["PENG_MODEL"]).unwrap_or_else(|| "deepseek-v4.1-flash".to_string()),
+            model: first(&["PENG_MODEL"]).unwrap_or_else(|| "deepseek-flash".to_string()),
             max_turns: var("PENG_MAX_TURNS")
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(60),
@@ -57,9 +57,9 @@ impl Config {
             context_budget_tokens: var("PENG_CONTEXT_BUDGET")
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(96_000),
-            price_input: f64_var("PENG_PRICE_INPUT", 0.28),
-            price_cached: f64_var("PENG_PRICE_CACHED", 0.028),
-            price_output: f64_var("PENG_PRICE_OUTPUT", 0.42),
+            price_input: f64_var("PENG_PRICE_INPUT", 0.14),
+            price_cached: f64_var("PENG_PRICE_CACHED", 0.014),
+            price_output: f64_var("PENG_PRICE_OUTPUT", 0.55),
             quiet: var("PENG_QUIET").is_some(),
         })
     }

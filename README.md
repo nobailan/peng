@@ -1,10 +1,9 @@
-# Peng (鹏)
+# Peng (�?
 
-> 北冥有鱼，其名为鲲……化而为鸟，其名为鹏。
-
+> 北冥有鱼，其名为鲲……化而为鸟，其名为鹏�?
 A coding-agent harness built for one thing: **cost per pass on FrontierHarness Arena.**
 
-The arena scores four numbers — pass rate, cost per pass, cache hit rate, time per pass.
+The arena scores four numbers �?pass rate, cost per pass, cache hit rate, time per pass.
 Three of them are token bookkeeping. So this harness is written to spend as few
 tokens as possible and to keep the provider's prompt cache hot, and it refuses to
 grow features that do neither.
@@ -48,7 +47,7 @@ peng --json "..."            # machine-readable run summary
 It also honours Harbor's command-agent contract: with no task argument it reads
 `INSTRUCTION_FILE`, which is what `adapters/command_agent.py` sets up inside the
 task container. That means the submission path is a two-line `install`/`run` script
-and a static binary — no Python, no pip, no dependency drift across 100 trials.
+and a static binary �?no Python, no pip, no dependency drift across 100 trials.
 
 ### Environment
 
@@ -56,12 +55,12 @@ and a static binary — no Python, no pip, no dependency drift across 100 trials
 |---|---|---|
 | `PENG_API_KEY` | API key (falls back to `DEEPSEEK_API_KEY`, `OPENAI_API_KEY`) | required |
 | `PENG_BASE_URL` | OpenAI-compatible base URL | `https://api.deepseek.com` |
-| `PENG_MODEL` | Model id | `deepseek-v4.1-flash` |
+| `PENG_MODEL` | Model id | `deepseek-flash` |
 | `PENG_MAX_TURNS` | Turn ceiling | `60` |
 | `PENG_TOOL_MAX_BYTES` | Tool output cap before spilling | `51200` |
 | `PENG_TOOL_MAX_LINES` | Tool output line cap | `2000` |
 | `PENG_CONTEXT_BUDGET` | Rough token budget before compaction | `96000` |
-| `PENG_PRICE_INPUT` / `_CACHED` / `_OUTPUT` | USD per million tokens, for the printed estimate | `0.28 / 0.028 / 0.42` |
+| `PENG_PRICE_INPUT` / `_CACHED` / `_OUTPUT` | USD per million tokens, for the printed estimate | `0.14 / 0.014 / 0.55` |
 
 Cost figures are estimates for comparison only; the arena recomputes from list
 prices and reported tokens.
@@ -78,7 +77,7 @@ prices and reported tokens.
 | `grep` | gitignore-aware regex search |
 
 `glob` and `grep` walk in-process with the `ignore` crate rather than shelling out to
-`fd`/`rg`. That keeps the binary self-contained — the container gets one file, not a
+`fd`/`rg`. That keeps the binary self-contained �?the container gets one file, not a
 toolchain.
 
 ## Test offline
@@ -106,7 +105,7 @@ with spill, compaction, usage/cache/cost accounting, `--inspect`, `--json`,
 Harbor `INSTRUCTION_FILE` contract.
 
 Not built yet: the arena submission itself (needs a Runta runtime or a Harbor job),
-and any tuning against real pass rates — there is no benchmark access from this
+and any tuning against real pass rates �?there is no benchmark access from this
 machine, so every number above except kunkun's is a projection.
 
 ## Building in this environment

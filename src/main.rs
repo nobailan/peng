@@ -180,7 +180,7 @@ OPTIONS:
 ENVIRONMENT:
     PENG_API_KEY            API key (falls back to DEEPSEEK_API_KEY / OPENAI_API_KEY)
     PENG_BASE_URL           Base URL (default: https://api.deepseek.com)
-    PENG_MODEL              Model id (default: deepseek-v4.1-flash)"
+    PENG_MODEL              Model id (default: deepseek-flash)"
     );
 }
 
